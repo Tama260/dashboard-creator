@@ -156,7 +156,7 @@ function allData_() {
   const listing = [];
   disp.forEach((r, i) => { if (r[2]) listing.push({ row: i + 5, d: r, r: raw[i] }); });
 
-  return { form: form, listing: listing, today: today, shopId: PropertiesService.getScriptProperties().getProperty('SHOP_ID') || '7494784773046371691' };
+  return { form: form, listing: listing, today: today, shopId: PropertiesService.getScriptProperties().getProperty('SHOP_ID') || '', sk: PropertiesService.getScriptProperties().getProperty('SEARCH_KEY') || '' };
 }
 
 // ---------- tulis LISTING (hanya kolom input, kolom rumus tidak disentuh) ----------
