@@ -159,7 +159,7 @@ function render(){
     const all=D.form,c=s=>all.filter(r=>r.status==s).length,late=all.filter(r=>r.sisa!=null&&r.sisa<0).length;
     $('#ch').innerHTML=[['Total',all.length],['Menunggu',c('Menunggu')],['Lanjut',c('Lanjut')],['Sudah upload',c('Sudah upload')],['Batal',c('Batal')],['Lewat deadline',late]].map(x=>'<span class="chip"><b>'+x[1]+'</b>'+x[0]+'</span>').join('');
     const rows=all.filter(r=>(r.user+' '+r.nama+' '+r.status).toLowerCase().includes(q));
-    $('#tb').innerHTML=rows.length?'<table><tr><th>Tgl isi</th><th>Username</th><th>Penerima</th><th>Sample</th><th>Status</th><th>Kirim</th><th>Terima</th><th>Deadline upload</th><th>Sisa</th><th>Review</th></tr>'+rows.map(r=>'<tr data-i="'+esc(r.key)+'"><td>'+esc(r.tgl)+'</td><td><b>'+esc(r.user)+'</b></td><td>'+esc(r.nama)+'</td><td>'+esc(r.sample)+'</td><td>'+stB(r.status)+'</td><td>'+esc(r.kirim||'-')+'</td><td>'+esc(r.terima||'-')+(r.estimasi?' <span class="mut">(est.)</span>':'')+'</td><td>'+esc(r.deadline||'-')+'</td><td>'+sisaB(r)+'</td><td>'+esc(r.review)+'</td></tr>').join('')+'</table>':'<div class="empty">Belum ada data yang cocok.</div>';
+    $('#tb').innerHTML=rows.length?'<table><tr><th>Tgl isi</th><th>Username</th><th>Penerima</th><th>Sample</th><th>Status</th><th>Kirim</th><th>Terima</th><th>Deadline upload</th><th>Sisa</th><th>Review</th><th>Bukti</th></tr>'+rows.map(r=>'<tr data-i="'+esc(r.key)+'"><td>'+esc(r.tgl)+'</td><td><b>'+esc(r.user)+'</b></td><td>'+esc(r.nama)+'</td><td>'+esc(r.sample)+'</td><td>'+stB(r.status)+'</td><td>'+esc(r.kirim||'-')+'</td><td>'+esc(r.terima||'-')+(r.estimasi?' <span class="mut">(est.)</span>':'')+'</td><td>'+esc(r.deadline||'-')+'</td><td>'+sisaB(r)+'</td><td>'+esc(r.review)+'</td><td>'+lk('Folder ('+r.fotos+')',r.folder)+'</td></tr>').join('')+'</table>':'<div class="empty">Belum ada data yang cocok.</div>';
     decor('#tb',editF,delF);
     $('#h2').style.display=$('#tb2').style.display='';$('#tb2').innerHTML=contact(rows);
     document.querySelectorAll('.cid').forEach(i=>i.onchange=()=>{const r=D.form.find(x=>x.key==i.dataset.k),prev=r.cid,v=i.value.trim(),cell=i.closest('tr').lastElementChild;r.cid=v;cell.innerHTML=lk('Buka creator',chatL(v,r.user));toast('Menyimpan…');api('saveTrack',{key:r.key,cid:v}).then(()=>toast('CID tersimpan')).catch(e=>{r.cid=prev;i.value=prev;cell.innerHTML=lk('Buka creator',chatL(prev,r.user));toast('Gagal: '+e.message)})});
@@ -285,6 +285,26 @@ function pv(){
 const sel=(id,l,o,v)=>'<label>'+l+'<select id="'+id+'">'+o.map(x=>'<option'+(x==v?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>';
 const inp=(id,l,t,v,x)=>'<label>'+l+'<input id="'+id+'" type="'+t+'" value="'+esc(v)+'" '+(x||'')+'></label>';
 
+// ---- upload bukti review ----
+// Perkecil foto di browser (maks 1600px, JPEG) supaya cepat dan hemat kuota Apps Script
+function shrink(file,max,q){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,(max||1600)/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q||.82).split(',')[1])};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Tidak bisa membaca '+file.name))};im.src=u})}
+async function uploadProof(key){
+  const r=D.form.find(x=>x.key==key),fs=[...$('#pf').files];
+  if(!fs.length){toast('Pilih foto dulu');return}
+  const b=$('#pu');b.disabled=true;let done=0;
+  try{
+    for(let i=0;i<fs.length;i++){
+      $('#pl').textContent='Mengunggah '+(i+1)+'/'+fs.length+'…';
+      const data=await shrink(fs[i]);
+      const j=await api('upload',{key:r.key,user:uq(r.user),name:fs[i].name,idx:i,mime:'image/jpeg',data:data});
+      r.folder=j.folder;r.fotos=j.count;done++;
+      $('#pk').innerHTML=lk('Folder ('+r.fotos+')',r.folder);
+    }
+    toast(done+' foto terunggah');
+  }catch(e){toast('Gagal: '+e.message)}
+  b.disabled=false;$('#pf').value='';$('#pl').textContent=done+'/'+fs.length+' berhasil';render();
+}
+
 function editF(key){
   const r=D.form.find(x=>x.key==key);
   $('#dc').innerHTML='<h2>'+esc(r.user)+'</h2><p class="mut" style="margin:0">'+esc(r.nama)+' · '+esc(r.sample)+' · '+esc(r.prov)+'</p>'+
@@ -292,8 +312,11 @@ function editF(key){
   '<div class="g">'+inp('kr','Sample dikirim','date',r.kirim)+inp('tr','Sample diterima (kosong = estimasi)','date',r.terimaIn)+'</div>'+
   sel('rv','Review bintang 5 + foto',['Belum','Sudah'],r.review)+
   '<label>Catatan<textarea id="ct" rows="3">'+esc(r.catatan)+'</textarea></label>'+
+  '<label>Bukti review (foto)<input id="pf" type="file" accept="image/*" multiple></label>'+
+  '<div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="pu" type="button">Upload ke Drive</button><span id="pl" class="mut"></span><span id="pk">'+lk('Folder ('+r.fotos+')',r.folder)+'</span></div>'+
   '<div class="act"><button onclick="dlg.close()">Tutup</button><button class="pri" id="sv" data-k="'+esc(r.key)+'">Simpan</button></div>';
   dlg.showModal();
+  $('#pu').onclick=()=>uploadProof(r.key);
   $('#sv').onclick=function(){const r=D.form.find(x=>x.key==this.dataset.k),prev=JSON.stringify(r),p={key:r.key,status:$('#st').value,kirim:$('#kr').value,terima:$('#tr').value,review:$('#rv').value,catatan:$('#ct').value};Object.assign(r,{status:p.status,kirim:p.kirim,terimaIn:p.terima,review:p.review,catatan:p.catatan});calc(r);dlg.close();render();toast('Menyimpan…');api('saveTrack',p).then(()=>toast('Tersimpan')).catch(e=>{Object.assign(r,JSON.parse(prev));render();toast('Gagal: '+e.message)})};
 }
 
