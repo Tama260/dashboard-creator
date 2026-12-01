@@ -120,4 +120,4 @@ Kolom I sampai K diisi otomatis saat upload. Jangan diubah manual.
 
 ## Pembuat
 
-[Nama kamu] · [link portofolio]
+[Daffa Novendra Aditama] · [https://s.id/Portofolio-Daffa_Novendra_Aditama]
