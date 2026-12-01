@@ -46,7 +46,8 @@ README.md
    | `EMAIL_TO` | Email tujuan, pisahkan dengan koma |
    | `DASH_PASS` | Password dashboard (buat yang panjang) |
    | `GROQ_KEY` | API key Groq (untuk chat AI) |
-   | `SHOP_ID` | (opsional) ID toko untuk link Seller Center |
+   | `SHOP_ID` | ID toko untuk link Seller Center |
+   | `SEARCH_KEY` | (opsional) search_key untuk link creator detail |
 
 4. Pasang trigger: fungsi `onFormSubmit`, sumber *From spreadsheet*, jenis *On form submit*.
 5. **Deploy → Web app**: jalankan sebagai *Me*, akses *Anyone*. Salin URL `/exec`.
