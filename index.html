@@ -270,9 +270,8 @@ const lnk={
   wa:p=>{let d=String(p||'').replace(/\D/g,'');if(!d)return'';if(d[0]=='0')d='62'+d.slice(1);else if(d[0]=='8')d='62'+d;return'https://wa.me/'+d}
 };
 const lk=(t,h)=>h?'<a href="'+esc(h)+'" target="_blank" rel="noopener">'+t+'</a>':'-';
-const SK='cgOdzmV0Xa6/fxNzf99yJGu0lyhmgABeg+cqUBQ9Z+s=';
 const uq=u=>String(u).replace(/^@/,'').replace(/\s*\(.*\)\s*$/,'').trim();
-const chatL=(c,u)=>c?'https://seller-id.tokopedia.com/affiliate/creator/detail?cid='+encodeURIComponent(c)+'&pair_source=author_search&enter_from=affiliate_find_creators&search_key='+SK+'&req_id=&query='+encodeURIComponent(uq(u))+'&shop_region=ID&shop_id='+encodeURIComponent(D.shopId):'';
+const chatL=(c,u)=>c&&D.shopId?'https://seller-id.tokopedia.com/affiliate/creator/detail?cid='+encodeURIComponent(c)+'&pair_source=author_search&enter_from=affiliate_find_creators&search_key='+(D.sk||'')+'&req_id=&query='+encodeURIComponent(uq(u))+'&shop_region=ID&shop_id='+encodeURIComponent(D.shopId):'';
 const etaD=p=>/jakarta|banten|jawa barat/i.test(p)?1:/jawa|yogya/i.test(p)?2:3;
 const addD=(s,n)=>{if(!s)return'';const p=s.split('-');return new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n)).toISOString().slice(0,10)};
 function calc(r){const est=addD(r.kirim,etaD(r.prov));r.estimasi=!r.terimaIn&&!!r.kirim;r.terima=r.terimaIn||est;r.deadline=addD(r.terima,7);const ak=r.status!='Batal'&&r.status!='Sudah upload';r.sisa=r.deadline&&ak?Math.round((Date.parse(r.deadline)-Date.parse(D.today))/864e5):null}
