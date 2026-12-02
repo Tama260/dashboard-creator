@@ -19,7 +19,7 @@ function doPost(e) {
     const q = JSON.parse(e.postData.contents);
     const pass = PropertiesService.getScriptProperties().getProperty('DASH_PASS');
     if (!pass || q.pass !== pass) throw new Error('Password salah');
-    if (['saveTrack', 'saveListing', 'saveDb', 'saveMx', 'delListing', 'delTab'].indexOf(q.action) >= 0) lock.waitLock(20000);
+    if (['saveTrack', 'saveListing', 'saveDb', 'saveMx', 'delListing', 'delTab', 'upload'].indexOf(q.action) >= 0) lock.waitLock(20000);
     if (q.action === 'all') out = allData_();
     else if (q.action === 'saveTrack') out = saveTrack_(q);
     else if (q.action === 'saveListing') out = saveListing_(q);
@@ -29,6 +29,7 @@ function doPost(e) {
     else if (q.action === 'saveMx') out = saveTab_('mx', q);
     else if (q.action === 'delListing') out = delListing_(q);
     else if (q.action === 'delTab') out = delTab_(q);
+    else if (q.action === 'upload') out = upload_(q);
     else if (q.action === 'chat') out = chat_(q);
     else throw new Error('Aksi tidak dikenal');
   } catch (err) {
@@ -70,6 +71,7 @@ function trackSheet_() {
   }
   if (!sh.getRange(1, 7).getValue()) { sh.getRange(1, 7).setValue('CID (manual)'); sh.getRange('G:G').setNumberFormat('@'); }
   if (!sh.getRange(1, 8).getValue()) { sh.getRange(1, 8).setValue('Disembunyikan'); sh.getRange('H:H').setNumberFormat('@'); }
+  if (!sh.getRange(1, 9).getValue()) sh.getRange(1, 9).setValue('Folder Foto');
   return sh;
 }
 
@@ -77,8 +79,8 @@ function trackMap_() {
   const sh = trackSheet_();
   const map = {};
   if (sh.getLastRow() > 1) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, 8).getDisplayValues().forEach(r => {
-      map[r[0]] = { status: r[1], kirim: r[2], terima: r[3], review: r[4], catatan: r[5], cid: r[6], hide: r[7] };
+    sh.getRange(2, 1, sh.getLastRow() - 1, 9).getDisplayValues().forEach(r => {
+      map[r[0]] = { status: r[1], kirim: r[2], terima: r[3], review: r[4], catatan: r[5], cid: r[6], hide: r[7], folder: r[8] };
     });
   }
   return map;
@@ -147,6 +149,7 @@ function allData_() {
       terimaIn: t.terima || '', terima: terima, estimasi: !t.terima && !!t.kirim,
       deadline: dl, sisa: dl && aktif ? diff_(dl, today) : null,
       review: t.review || 'Belum', catatan: t.catatan || '',
+      folder: t.folder || '',
       wa: r[ix('Nomor WhatsApp')],
       cid: t.cid || (cands_(r[ix('Username TikTok')]).map(c => lm[c]).find(Boolean) || '')
     };
@@ -320,6 +323,43 @@ function delTab_(q) {
     s = e + 1;
   }
   return { ok: true };
+}
+
+// ---------- Unggah foto bukti ke Google Drive: satu subfolder per username di dalam folder induk ----------
+function upload_(q) {
+  const id = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
+  if (!id) throw new Error('PHOTO_FOLDER_ID belum diisi di Script properties');
+  if (!q.key) throw new Error('Data tidak lengkap');
+  const files = Array.isArray(q.files) ? q.files : (q.data ? [{ name: q.name, data: q.data }] : []);
+  if (!files.length) throw new Error('Tidak ada foto');
+  if (files.length > 12) throw new Error('Maksimal 12 foto per permintaan');
+  const total = files.reduce((s, f) => s + String((f && f.data) || '').length, 0);
+  if (!total || total > 6000000) throw new Error('Foto kosong atau ukuran gabungan terlalu besar');
+  const parent = DriveApp.getFolderById(id);
+  const fname = String(q.user || 'tanpa-nama').replace(/^@/, '').replace(/[\\/:*?"<>|]/g, '_').trim().substring(0, 80) || 'tanpa-nama';
+  const it = parent.getFoldersByName(fname);
+  const folder = it.hasNext() ? it.next() : parent.createFolder(fname);
+  const stamp = Utilities.formatDate(new Date(), ZONE, 'yyyyMMdd-HHmmss');
+  let n = 0;
+  files.forEach((f, i) => {
+    if (!f || !f.data) return;
+    const nm = String(f.name || 'foto').replace(/[\\/:*?"<>|]/g, '_').substring(0, 80);
+    folder.createFile(Utilities.newBlob(Utilities.base64Decode(f.data), 'image/jpeg', stamp + '_' + String(i + 1).padStart(2, '0') + '_' + nm));
+    n++;
+  });
+  const url = folder.getUrl();
+  saveTrack_({ key: q.key }); // pastikan baris TRACKING ada
+  const sh = trackSheet_();
+  const keys = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues().map(r => r[0]);
+  const row = keys.indexOf(q.key) + 1;
+  if (row) sh.getRange(row, 9).setFormula('=HYPERLINK("' + url + '","' + url + '")');
+  return { ok: true, folder: url, n: n };
+}
+
+// Jalankan sekali dari editor untuk memberi izin Drive dan mengecek akses ke folder induk
+function tesFolder() {
+  const id = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
+  console.log('Folder induk: ' + DriveApp.getFolderById(id).getName());
 }
 
 // ---------- pilih model Groq yang masih aktif di akunmu ----------
